@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: mpower-wkk-schakelprijzen
+    runtime: static
+    buildCommand: test -s public/index.html
+    staticPublishPath: ./public
