@@ -558,15 +558,15 @@ dialog .used{background:#4f8322}
 const factors=[1,0.823,0.79,0],bfNames=['1','0,823','0,79','0'];
 // Warme lucht bij rookgasinjectie. Gas voor de WKB staat op onderwaarde.
 const airRefEfficiency=0.85,airCoefficient=0.00337;
-const airDefaults={dosing:false,dosingPct:100,flueTemp:45};
+const airDefaults={dosingPct:100,flueTemp:45};
 const usesAir=p=>p.corr===1.1&&p.dosing===true;
 const airShare=p=>usesAir(p)?p.dosingPct/100:0;
 const airLabel=p=>usesAir(p)?'CO₂-dosering '+pct(p.dosingPct)+' bij '+brief(p.flueTemp)+' °C':'Rookgaswarmte uit';
 const basic={
- ...airDefaults,
- name:'Voorbeeld-WKK',gas:45,cert:31,part:70,use:100,dose:300,pure:120,grid:80,res:0,
- power:2000,fullE:41,fullH:55,ref:70,lowE:40.5,lowH:58,engineBase:'ow',maint:13,other:0,
- cv:0.903,supply:0,boilerAdd:0,boiler:90,boilerBase:'bw',boilerVar:0,
+ ...airDefaults,dosing:true,
+ name:'Voorbeeld-WKK',gas:76,cert:31,part:70,use:100,dose:300,pure:185,grid:120,res:0,
+ power:2000,fullE:42,fullH:58,ref:70,lowE:41,lowH:59,engineBase:'ow',maint:24,other:0,
+ cv:0.903,supply:0,boilerAdd:0,boiler:98,boilerBase:'ow',boilerVar:0,
  refE:50,refH:90,corr:1.1,wkBase:'same',wkHeat:100,ef:202,rec:80,recK:90,cap:300,clean:0,cleanK:0,combo:'no',
  mode:'full',bf:1,netBase:'none',priceView:'eur'
 };
@@ -713,7 +713,7 @@ const storageKey='mpower.wkk.schakelprijzen.v1.'+location.pathname;
 function readProfile(saved){
  if(!saved||typeof saved!=='object')return null;
  // Een eerder profiel zonder doseerinstellingen rekende uitsluitend met waterwarmte.
- const p={...airDefaults,...saved};
+ const p={...airDefaults,dosing:false,...saved};
  if(p.corr!==1.1)p.dosing=false;
  return validate(p)?null:p;
 }
@@ -949,7 +949,8 @@ function serviceInfo(k,m){
  const {p,sel:x,bGas,etaK,gasCO2,points}=m;
  const both=p.combo==='yes',hourly=t=>euro(t)+'/u';
  const heatFormula=()=>item('Nuttige warmte per uur',fmt(x.th,3)+' MWh warmte × '+pct(p.use),fmt(x.heat,3)+' MWh')+
-   item('Gas dat de ketel hiervoor zou gebruiken',fmt(x.heat,3)+' MWh ÷ '+fmt(etaK*p.cv*100,2)+'% ketelrendement op bovenwaarde',fmt(x.heatGas/p.cv,3)+' MWh BW');
+   (p.boilerBase==='ow'?item('Ketelrendement op bovenwaarde',pct(p.boiler)+' op onderwaarde × '+brief(p.cv),pct(etaK*p.cv*100)+' BW'):'')+
+   item('Gas dat de ketel hiervoor zou gebruiken',fmt(x.heat,3)+' MWh ÷ '+pct(etaK*p.cv*100)+' ketelrendement op bovenwaarde',fmt(x.heatGas/p.cv,3)+' MWh BW');
  const textCO=(point)=>'<p>'+pct(point.load)+' vermogen levert '+brief(point.available)+' kg/u bruikbare CO₂ uit de rookgassen. Bij een vraag van '+brief(p.dose)+' kg/u en een doseergrens van '+brief(p.cap)+' kg/u vervangt de WKK '+brief(point.co)+' kg/u.</p>';
  const cblock=()=>block('Hoeveel CO₂ vervangt de WKK?',(p.mode==='extra'?textCO(points.part)+textCO(points.full):textCO(x))+'<p>We nemen het gasverbruik op onderwaarde × '+brief(p.ef)+' kg CO₂/MWh × '+pct(p.rec)+' bruikbaar. De kleinste van vraag, doseergrens en beschikbare hoeveelheid telt mee.</p>'+hint('Vul alleen de vraag in die nog overblijft na gratis beschikbare CO₂. Voor beide alternatieven vergelijken we dezelfde hoeveelheid.'));
  const isHeat=k==='heat',isPure=k==='pureCO';
@@ -1163,10 +1164,10 @@ function settings(){
 }
 function help(){
  modal('Zo lees je de tabel','Snel aan de slag',
- '<h3>1. Vul eerst je gasprijs in</h3><p>Neem je gasprijs per MWh bovenwaarde. Controleer bij <b>Installatie</b> eerst de rendementen, kosten en CO₂-dosering. De ingevulde bedragen zijn rekenvoorbeelden.</p><p><b>WKK voorzien voor CO₂-dosering</b> staat standaard aan. Daarmee geldt de factor 1,1 op het warmtedeel van de WK-factor, ook zonder actieve dosering.</p><p><b>CO₂ doseren</b> staat bij de start uit. Vink aan als je rookgassen in de serre brengt. Vul het percentage draaiuren met dosering en de rookgastemperatuur in. De rookgaswarmte telt dan apart mee met een referentierendement van 85%. De tabel vergelijkt de kosten voor CO₂ op basis van kg/u. Dat is een afzonderlijke berekening.</p>'+
+ '<h3>1. Vul eerst je gasprijs in</h3><p>Neem je gasprijs per MWh bovenwaarde. Controleer bij <b>Installatie</b> eerst de rendementen, kosten en CO₂-dosering. De ingevulde bedragen zijn rekenvoorbeelden.</p><p><b>WKK voorzien voor CO₂-dosering</b> staat standaard aan. Daarmee geldt de factor 1,1 op het warmtedeel van de WK-factor, ook zonder actieve dosering.</p><p><b>CO₂ doseren</b> staat in het lesvoorbeeld aangevinkt. We rekenen met dosering tijdens '+pct(basic.dosingPct)+' van de draaiuren bij '+brief(basic.flueTemp)+' °C. Pas deze waarden aan je installatie aan. Breng je geen rookgassen in de serre, vink dit dan uit. De rookgaswarmte telt tijdens de doseeruren apart mee met een referentierendement van 85%. De tabel vergelijkt de kosten voor CO₂ afzonderlijk op basis van kg/u.</p>'+
  '<h3>2. Kies de kolom van jouw installatie</h3><p>BF betekent bandingfactor. De vier kolommen tonen dezelfde motor met verschillende aantallen certificaten. Bij BF 0 is er geen certificaatopbrengst. De prijs van één warmtekrachtcertificaat (WKC) vul je bovenaan in.</p>'+
  '<h3>3. Kijk wat de stroom kost</h3><p><b>K100</b> geldt voor vol vermogen. <b>K'+conf.part+'</b> geldt voor '+pct(conf.part)+'. <b>Kextra</b> is wat de bijkomende stroom kost als de WKK al op deellast draait. Deze drie prijzen bevatten gas, onderhoud, andere variabele kosten en de opbrengst van de WKC.</p>'+
- '<p><b>€/MWh of E/G</b> wissel je linksboven in de tabel. Voor E/G delen we de kostprijs per MWh stroom door de gasprijs die je bovenaan invult, op bovenwaarde. Een toeslag voor de motor zit al in de kostprijs. Kost de stroom € 90/MWh en het gas € 45/MWh, dan is E/G 2,00. Bij een positieve gasprijs dek je de kost als de verhouding van je eigen verkoopprijs minstens even hoog is. Alle schakelprijzen onder de groene balk blijven in €/MWh.</p>'+
+ '<p><b>€/MWh of E/G</b> wissel je linksboven in de tabel. Voor E/G delen we de kostprijs per MWh stroom door de gasprijs die je bovenaan invult, op bovenwaarde. Een toeslag voor de motor zit al in de kostprijs. Kost de stroom '+rate(2*basic.gas)+'/MWh en het gas '+rate(basic.gas)+'/MWh, dan is E/G 2,00. Bij een positieve gasprijs dek je de kost als de verhouding van je eigen verkoopprijs minstens even hoog is. Alle schakelprijzen onder de groene balk blijven in €/MWh.</p>'+
  '<h3>4. Vergelijk één alternatief per keer</h3><p>Kies in de groene balk het vermogen voor de vier rijen. Vergelijk bij verkoop wat je netto ontvangt voor 1 MWh met het getal uit de tabel. Boven de grens loont de WKK, onder de grens is het alternatief goedkoper. Op de grens zijn de kosten gelijk, behalve bij een ingestelde netmarge.</p>'+
  tip('<b>Voorbeeld</b> Je hebt warmte nodig. Is de netto stroomprijs hoger dan de prijs in de rij ‘Gasketel’? Dan dekt de stroomverkoop samen met het uitgespaarde ketelgas de variabele kosten van de WKK. Tel de bedragen van de rijen nooit op.')+
  '<p><b>Warmte benut</b> is het deel van de warmte in het water dat in de serre of buffer echt bruikbaar is. Vul bij <b>CO₂ nodig</b> de resterende vraag per uur in. Als de warmte verloren gaat, zet je het gebruik op 0%. Kies <b>CO₂ + warmte</b> in de tabel als de ketel ook de nuttige WKK-warmte moet leveren. De warmte die je al krijgt bij CO₂-dosering telt dan mee. Bij <b>Alleen CO₂</b> vergelijken we uitsluitend de CO₂-kosten. ‘Warmte benut’ kan in beide standen de certificaten beïnvloeden.</p>'+
@@ -1175,7 +1176,7 @@ function help(){
  block('Wat zit er buiten deze vergelijking?',
  '<p>De berekening geldt per MWh bij constant vermogen. Controleer afzonderlijk startkosten, minimale draaitijden, bufferinhoud, netcapaciteit, beschikbaarheid van de ketel, nominaties en contractafspraken. Vaste kosten tellen niet mee. De tool stuurt de motor niet aan.</p><p>Voor vol vermogen en deellast nemen we hetzelfde percentage draaiuren met dosering en dezelfde rookgastemperatuur. Voer de thermische rendementen voor het watercircuit in zonder rookgaswarmte uit de CO₂-dosering. De certificaatopbrengst is een raming. Controleer de referenties in je dossier.</p>')+
  block('Herkomst van de rekenregels',
- '<p>De kostprijs volgt de MPower-dagles. De netgrens volgt de WOM-opleiding over netbelichting. Het voorbeeld gebruikt een WKK van 2.000 kW met 13 euro onderhoud per draaiuur. De gasprijs, CO₂-prijs, WKC-prijs en netkosten zijn instelbare voorbeelden, geen actuele tarieven.</p>'+
+ '<p>De kostprijs volgt de MPower-dagles. De netgrens volgt de WOM-opleiding over netbelichting. In het lesvoorbeeld kost het onderhoud van de WKK van '+fmt(basic.power)+' kW '+rate(basic.maint)+' per draaiuur. De gasprijs, CO₂-prijs, WKC-prijs en netkosten zijn instelbare voorbeelden, geen actuele tarieven.</p>'+
  '<p>De Vlaamse overheid licht de <a href="https://www.vlaanderen.be/bouwen-wonen-en-energie/groene-energie/certificatensteun-voor-groene-energie-en-wkk/warmte-krachtcertificaten/berekening-warmte-krachtcertificaten/warmte-krachtbesparing-wkb" target="_blank" rel="noopener noreferrer">warmte-krachtbesparing</a> en de <a href="https://www.vlaanderen.be/bouwen-wonen-en-energie/groene-energie/certificatensteun-voor-groene-energie-en-wkk/warmte-krachtcertificaten/berekening-warmte-krachtcertificaten" target="_blank" rel="noopener noreferrer">berekening van certificaten</a> toe. Alleen voor het openen van deze twee links is internet nodig.</p>'));
 }
 function keep(){
@@ -1184,7 +1185,7 @@ function keep(){
  '<p>Bewaar de installatie, de ingevulde bedragen, de gekozen stand, de weergave (€/MWh of E/G) en de gemarkeerde BF. Losse toetsprijzen blijven tijdelijk.</p><p>Je invoer blijft in je browser of in de kopie die je downloadt. Deel een persoonlijke kopie alleen als de ontvanger je instellingen mag zien.</p>'+
  '<div class="saveActions">'+action('download','file','Download een eigen HTML-bestand','Opent offline met jouw invoer, ook op een andere computer.')+
  action('local','save','Bewaar in deze browser','Op dit toestel, zolang deze browser de gegevens bij het bestand bewaart.')+
- action('revert','back','Laad het lesvoorbeeld','Een WKK van 2.000 kW met gas aan € 45/MWh BW.')+
+ action('revert','back','Laad het lesvoorbeeld','Gas aan '+rate(basic.gas)+'/MWh BW. WKK van '+brief(basic.power/1000)+' MW met '+pct(basic.fullE)+' elektrisch en '+pct(basic.fullH)+' thermisch rendement bij vollast.')+
  (fromFile?action('fileDefault','file','Herlaad dit bestandsprofiel','Terug naar de parameters waarmee dit bestand is gemaakt.'):'')+
  '</div><div class="message" id="saveError" hidden></div>'+hint('Op een gedeelde computer kun je het best een eigen HTML-bestand downloaden. Wie het opent, ziet de opgeslagen invoer.'),'<button class="quiet" data-done>Sluiten</button>');
  on('local',()=>{
